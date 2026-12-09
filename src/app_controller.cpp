@@ -24,8 +24,12 @@ std::wstring GetCurrentExecutablePath() {
 AppController::AppController() {
     LoadSettings();
     engine_.SetGain(static_cast<float>(gainPercent_) / 100.0f);
-    // Ensure startup entry is registered by default on launch.
-    if (!IsStartupEnabled()) {
+    if (!startupInitialized_) {
+        SetStartupEnabled(true);
+        startupInitialized_ = true;
+        SaveSettings();
+    } else if (IsStartupEnabled()) {
+        // Keep startup path synced if the executable moved (e.g. after install).
         SetStartupEnabled(true);
     }
     if (boostEnabled_) {
@@ -167,6 +171,12 @@ void AppController::LoadSettings() {
         boostEnabled_ = (val != 0);
     }
 
+    size = sizeof(val);
+    if (RegQueryValueExW(key, L"StartupInitialized", nullptr, &type, reinterpret_cast<BYTE*>(&val), &size) == ERROR_SUCCESS &&
+        type == REG_DWORD) {
+        startupInitialized_ = (val != 0);
+    }
+
     RegCloseKey(key);
 }
 
@@ -187,8 +197,10 @@ void AppController::SaveSettings() const {
 
     const DWORD gain = static_cast<DWORD>(gainPercent_);
     const DWORD enabled = boostEnabled_ ? 1u : 0u;
+    const DWORD startupInit = startupInitialized_ ? 1u : 0u;
     RegSetValueExW(key, L"GainPercent", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&gain), sizeof(gain));
     RegSetValueExW(key, L"BoostEnabled", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&enabled), sizeof(enabled));
+    RegSetValueExW(key, L"StartupInitialized", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&startupInit), sizeof(startupInit));
     RegCloseKey(key);
 }
 

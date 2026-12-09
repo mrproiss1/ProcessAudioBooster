@@ -8,6 +8,10 @@
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     HANDLE singleInstanceMutex = CreateMutexW(nullptr, TRUE, L"Local\\ProcessAudioBooster_SingleInstance");
     if (singleInstanceMutex && GetLastError() == ERROR_ALREADY_EXISTS) {
+        HWND existing = FindWindowW(L"ProcessAudioBoosterTrayWnd", nullptr);
+        if (existing) {
+            PostMessageW(existing, WM_APP + 2, 0, 0);
+        }
         CloseHandle(singleInstanceMutex);
         return 0;
     }

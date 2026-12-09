@@ -11,6 +11,7 @@ namespace {
 constexpr wchar_t kWindowClassName[] = L"ProcessAudioBoosterTrayWnd";
 constexpr UINT kTrayIconId = 1;
 constexpr UINT kWmTrayIcon = WM_APP + 1;
+constexpr UINT kWmShowPopup = WM_APP + 2;
 constexpr UINT_PTR kTimerPollId = 1;
 
 constexpr int kIdSliderGain = 101;
@@ -134,6 +135,11 @@ LRESULT TrayWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
     }
 
     switch (msg) {
+        case kWmShowPopup: {
+            ShowPopup();
+            return 0;
+        }
+
         case kWmTrayIcon: {
             const UINT event = LOWORD(lParam);
             if (event == WM_LBUTTONUP) {
@@ -205,6 +211,9 @@ LRESULT TrayWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
             SetBkMode(hdc, TRANSPARENT);
             return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_WINDOW));
         }
+
+        case WM_QUERYENDSESSION:
+            return TRUE;
 
         case WM_ENDSESSION:
         case WM_CLOSE: {

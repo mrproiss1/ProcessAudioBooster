@@ -43,5 +43,6 @@ private:
     DWORD mutedPid_ = 0;
     float savedVolume_ = 1.0f;
     bool boostEnabled_ = true;
+    bool startupInitialized_ = false;
     int gainPercent_ = 150;
 };

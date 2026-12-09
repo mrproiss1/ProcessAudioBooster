@@ -1,0 +1,4 @@
+#include "@CMAKE_SOURCE_DIR@/installer/setup_resource.h"
+
+IDI_APP_ICON ICON "@CMAKE_SOURCE_DIR@/resources/app.ico"
+IDR_PAYLOAD_EXE RCDATA "@PAYLOAD_EXE_PATH@"

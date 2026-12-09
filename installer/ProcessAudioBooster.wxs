@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product
+    Id="*"
+    Name="Process Audio Booster"
+    Language="1033"
+    Version="1.0.0.0"
+    Manufacturer="mrproiss1"
+    UpgradeCode="B7C2D841-9E3A-4F7C-8B12-6A4E9D2C1F50">
+
+    <Package
+      InstallerVersion="500"
+      Compressed="yes"
+      InstallScope="perUser"
+      Platform="x64"
+      Description="Spotify Per-Process WASAPI Audio Booster" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon.ico" SourceFile="resources\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsLocalFolder" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="ProcessAudioBooster">
+            <Component Id="MainExecutable" Guid="3F6B4E19-5C21-4D88-9A40-2E7B1C8F3D11" Win64="yes">
+              <File Id="ProcessAudioBoosterExe" Source="build\ProcessAudioBooster.exe" KeyPath="yes" />
+              <RegistryValue
+                Root="HKCU"
+                Key="Software\Microsoft\Windows\CurrentVersion\Run"
+                Name="ProcessAudioBooster"
+                Type="string"
+                Value='"[#ProcessAudioBoosterExe]"' />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="StartMenuShortcut" Guid="9D14A7C2-8B35-4E69-B102-7C5E3F9A8D22" Win64="yes">
+          <Shortcut
+            Id="ApplicationStartMenuShortcut"
+            Name="Process Audio Booster"
+            Description="Spotify Per-Process WASAPI Audio Booster (open from Start Menu or System Tray)"
+            Target="[#ProcessAudioBoosterExe]"
+            WorkingDirectory="INSTALLFOLDER"
+            Icon="AppIcon.ico" />
+          <RegistryValue
+            Root="HKCU"
+            Key="Software\ProcessAudioBooster"
+            Name="StartMenuShortcutInstalled"
+            Type="integer"
+            Value="1"
+            KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+
+    <Feature Id="MainFeature" Title="Process Audio Booster" Level="1">
+      <ComponentRef Id="MainExecutable" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+
+    <CustomAction
+      Id="LaunchAppAfterInstall"
+      FileKey="ProcessAudioBoosterExe"
+      ExeCommand=""
+      Execute="immediate"
+      Impersonate="yes"
+      Return="asyncNoWait" />
+
+    <InstallExecuteSequence>
+      <Custom Action="LaunchAppAfterInstall" After="InstallFinalize">NOT Installed</Custom>
+    </InstallExecuteSequence>
+  </Product>
+</Wix>

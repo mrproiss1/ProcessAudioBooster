@@ -412,11 +412,13 @@ void AudioEngine::AudioThreadMain(DWORD targetPid, HANDLE initEvent) {
 
         // Drain all available capture packets.
         UINT32 packetLength = 0;
-        while (SUCCEEDED(captureClient->GetNextPacketSize(&packetLength)) && packetLength > 0) {
+        HRESULT hrLoop = S_OK;
+        while (SUCCEEDED(hrLoop = captureClient->GetNextPacketSize(&packetLength)) && packetLength > 0) {
             BYTE* data = nullptr;
             UINT32 framesAvailable = 0;
             DWORD flags = 0;
-            if (FAILED(captureClient->GetBuffer(&data, &framesAvailable, &flags, nullptr, nullptr))) {
+            hrLoop = captureClient->GetBuffer(&data, &framesAvailable, &flags, nullptr, nullptr);
+            if (FAILED(hrLoop)) {
                 break;
             }
 
@@ -439,6 +441,10 @@ void AudioEngine::AudioThreadMain(DWORD targetPid, HANDLE initEvent) {
             captureClient->ReleaseBuffer(framesAvailable);
         }
 
+        if (hrLoop == AUDCLNT_E_DEVICE_INVALIDATED || hrLoop == AUDCLNT_E_SERVICE_NOT_RUNNING) {
+            break;
+        }
+
         // Bound latency against clock drift.
         if (ring.Size() > maxBufferedSamples) {
             ring.DropOldest(ring.Size() - maxBufferedSamples);
@@ -446,11 +452,19 @@ void AudioEngine::AudioThreadMain(DWORD targetPid, HANDLE initEvent) {
 
         // Feed render endpoint.
         UINT32 paddingFrames = 0;
-        if (SUCCEEDED(renderAudioClient->GetCurrentPadding(&paddingFrames))) {
+        hrLoop = renderAudioClient->GetCurrentPadding(&paddingFrames);
+        if (hrLoop == AUDCLNT_E_DEVICE_INVALIDATED || hrLoop == AUDCLNT_E_SERVICE_NOT_RUNNING) {
+            break;
+        }
+        if (SUCCEEDED(hrLoop)) {
             const UINT32 framesFree = (renderBufferFrames > paddingFrames) ? (renderBufferFrames - paddingFrames) : 0;
             if (framesFree > 0) {
                 BYTE* renderData = nullptr;
-                if (SUCCEEDED(renderClient->GetBuffer(framesFree, &renderData)) && renderData) {
+                hrLoop = renderClient->GetBuffer(framesFree, &renderData);
+                if (hrLoop == AUDCLNT_E_DEVICE_INVALIDATED || hrLoop == AUDCLNT_E_SERVICE_NOT_RUNNING) {
+                    break;
+                }
+                if (SUCCEEDED(hrLoop) && renderData) {
                     const size_t neededSamples = static_cast<size_t>(framesFree) * channels;
                     float* out = reinterpret_cast<float*>(renderData);
                     const size_t popped = ring.Pop(out, neededSamples);
