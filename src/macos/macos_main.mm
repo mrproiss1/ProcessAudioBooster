@@ -1,10 +1,17 @@
 #import <Cocoa/Cocoa.h>
 #import <CoreAudio/CoreAudio.h>
-#if __has_include(<CoreAudio/AudioHardwareTaps.h>)
-#import <CoreAudio/AudioHardwareTaps.h>
-#endif
 #if __has_include(<CoreAudio/CATapDescription.h>)
 #import <CoreAudio/CATapDescription.h>
+#endif
+#if __has_include(<CoreAudio/AudioHardwareTaps.h>)
+#import <CoreAudio/AudioHardwareTaps.h>
+#else
+extern "C" {
+extern OSStatus AudioHardwareCreateProcessTap(CATapDescription* inDescription, AudioObjectID* outTapID)
+    API_AVAILABLE(macos(14.2));
+extern OSStatus AudioHardwareDestroyProcessTap(AudioObjectID inTapID)
+    API_AVAILABLE(macos(14.2));
+}
 #endif
 
 #include <arpa/inet.h>
