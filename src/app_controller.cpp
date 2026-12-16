@@ -57,11 +57,11 @@ void AppController::SetBoostEnabled(bool enabled) {
 
 void AppController::SetGainPercent(int percent) {
     const int clamped = std::clamp(percent, 0, 1000);
-    if (gainPercent_ == clamped) {
+    if (gainPercent_.load(std::memory_order_acquire) == clamped) {
         return;
     }
-    gainPercent_ = clamped;
-    engine_.SetGain(static_cast<float>(gainPercent_) / 100.0f);
+    gainPercent_.store(clamped, std::memory_order_release);
+    engine_.SetGain(static_cast<float>(clamped) / 100.0f);
     SaveSettings();
 }
 
@@ -195,8 +195,8 @@ void AppController::SaveSettings() const {
         return;
     }
 
-    const DWORD gain = static_cast<DWORD>(gainPercent_);
-    const DWORD enabled = boostEnabled_ ? 1u : 0u;
+    const DWORD gain = static_cast<DWORD>(gainPercent_.load(std::memory_order_acquire));
+    const DWORD enabled = boostEnabled_.load(std::memory_order_acquire) ? 1u : 0u;
     const DWORD startupInit = startupInitialized_ ? 1u : 0u;
     RegSetValueExW(key, L"GainPercent", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&gain), sizeof(gain));
     RegSetValueExW(key, L"BoostEnabled", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&enabled), sizeof(enabled));
@@ -217,7 +217,7 @@ void AppController::AttachToPid(DWORD pid) {
     constexpr float kAttenuatedVolume = 0.01f;
     constexpr float kCompensationGain = 1.0f / kAttenuatedVolume;
 
-    engine_.SetGain(static_cast<float>(gainPercent_) / 100.0f);
+    engine_.SetGain(static_cast<float>(gainPercent_.load(std::memory_order_acquire)) / 100.0f);
     if (!engine_.Start(pid, kCompensationGain)) {
         return;
     }
@@ -225,14 +225,14 @@ void AppController::AttachToPid(DWORD pid) {
     float prevVol = 1.0f;
     SetProcessTreeVolume(pid, kAttenuatedVolume, false, &prevVol);
     savedVolume_ = (prevVol > 0.02f) ? prevVol : 1.0f;
-    mutedPid_ = pid;
+    mutedPid_.store(pid, std::memory_order_release);
 }
 
 void AppController::Detach() {
     engine_.Stop();
-    if (mutedPid_ != 0) {
-        SetProcessTreeVolume(mutedPid_, savedVolume_, false, nullptr);
-        mutedPid_ = 0;
+    const DWORD pid = mutedPid_.exchange(0, std::memory_order_acq_rel);
+    if (pid != 0) {
+        SetProcessTreeVolume(pid, savedVolume_, false, nullptr);
         savedVolume_ = 1.0f;
     }
 }

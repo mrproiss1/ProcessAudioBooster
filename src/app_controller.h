@@ -4,6 +4,7 @@
 #include "audio_session_utils.h"
 
 #include <windows.h>
+#include <atomic>
 
 class AppController {
 public:
@@ -14,13 +15,13 @@ public:
     AppController& operator=(const AppController&) = delete;
 
     void SetBoostEnabled(bool enabled);
-    bool IsBoostEnabled() const { return boostEnabled_; }
+    bool IsBoostEnabled() const { return boostEnabled_.load(std::memory_order_acquire); }
 
     void SetGainPercent(int percent);
-    int GainPercent() const { return gainPercent_; }
+    int GainPercent() const { return gainPercent_.load(std::memory_order_acquire); }
 
-    bool IsAttached() const { return mutedPid_ != 0 && engine_.IsRunning(); }
-    DWORD AttachedPid() const { return mutedPid_; }
+    bool IsAttached() const { return mutedPid_.load(std::memory_order_acquire) != 0 && engine_.IsRunning(); }
+    DWORD AttachedPid() const { return mutedPid_.load(std::memory_order_acquire); }
 
     // Polls for Spotify.exe audio sessions, auto-attaching when available
     // and cleaning up when Spotify closes. Returns true if attachment state changed.
@@ -40,9 +41,9 @@ private:
     void Detach();
 
     AudioEngine engine_;
-    DWORD mutedPid_ = 0;
+    std::atomic<DWORD> mutedPid_{0};
     float savedVolume_ = 1.0f;
-    bool boostEnabled_ = true;
+    std::atomic<bool> boostEnabled_{true};
     bool startupInitialized_ = false;
-    int gainPercent_ = 150;
+    std::atomic<int> gainPercent_{150};
 };

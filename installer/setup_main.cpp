@@ -21,7 +21,7 @@ constexpr wchar_t kTrayWndClass[] = L"ProcessAudioBoosterTrayWnd";
 constexpr wchar_t kRunRegKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t kRunValueName[] = L"ProcessAudioBooster";
 constexpr wchar_t kUninstallRegKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ProcessAudioBooster";
-constexpr wchar_t kVersion[] = L"1.0.0";
+constexpr wchar_t kVersion[] = L"1.1.0";
 
 std::wstring GetKnownFolder(REFKNOWNFOLDERID id) {
     PWSTR raw = nullptr;

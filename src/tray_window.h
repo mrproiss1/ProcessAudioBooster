@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app_controller.h"
+#include "local_api_server.h"
 
 #include <windows.h>
 
@@ -34,6 +35,7 @@ private:
     int ScaleDpi(int value) const;
 
     AppController& controller_;
+    LocalApiServer apiServer_;
     HINSTANCE instance_ = nullptr;
     HWND hwnd_ = nullptr;
     HFONT uiFont_ = nullptr;

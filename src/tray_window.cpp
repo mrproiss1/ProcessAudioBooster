@@ -12,7 +12,10 @@ constexpr wchar_t kWindowClassName[] = L"ProcessAudioBoosterTrayWnd";
 constexpr UINT kTrayIconId = 1;
 constexpr UINT kWmTrayIcon = WM_APP + 1;
 constexpr UINT kWmShowPopup = WM_APP + 2;
+constexpr UINT kWmApiSetGain = WM_APP + 3;
+constexpr UINT kWmApiSetEnabled = WM_APP + 4;
 constexpr UINT_PTR kTimerPollId = 1;
+constexpr unsigned short kLocalApiPort = 47891;
 
 constexpr int kIdSliderGain = 101;
 constexpr int kIdCheckEnable = 102;
@@ -88,10 +91,31 @@ bool TrayWindow::Create(HINSTANCE instance) {
     SyncControlsFromController();
     AddOrUpdateTrayIcon();
     SetTimer(hwnd_, kTimerPollId, 1000, nullptr);
+
+    apiServer_.Start(
+        kLocalApiPort,
+        [this]() {
+            return BoosterStatusSnapshot{
+                controller_.GainPercent(),
+                controller_.IsBoostEnabled(),
+                controller_.IsAttached(),
+            };
+        },
+        [this](int percent) {
+            if (hwnd_) {
+                PostMessageW(hwnd_, kWmApiSetGain, static_cast<WPARAM>(percent), 0);
+            }
+        },
+        [this](bool enabled) {
+            if (hwnd_) {
+                PostMessageW(hwnd_, kWmApiSetEnabled, enabled ? 1 : 0, 0);
+            }
+        });
     return true;
 }
 
 void TrayWindow::Destroy() {
+    apiServer_.Stop();
     if (hwnd_) {
         KillTimer(hwnd_, kTimerPollId);
         RemoveTrayIcon();
@@ -137,6 +161,20 @@ LRESULT TrayWindow::HandleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
     switch (msg) {
         case kWmShowPopup: {
             ShowPopup();
+            return 0;
+        }
+
+        case kWmApiSetGain: {
+            controller_.SetGainPercent(static_cast<int>(wParam));
+            SyncControlsFromController();
+            AddOrUpdateTrayIcon();
+            return 0;
+        }
+
+        case kWmApiSetEnabled: {
+            controller_.SetBoostEnabled(wParam != 0);
+            SyncControlsFromController();
+            AddOrUpdateTrayIcon();
             return 0;
         }
 
