@@ -4,9 +4,9 @@ Lightweight native C++20 per-process Spotify audio booster (`0%` to `1000%`) for
 
 ## Downloads
 Download the installer for your OS from the [Releases](https://github.com/mrproiss1/ProcessAudioBooster/releases) page:
-- **Windows 10/11 (x64):** `ProcessAudioBooster-1.2.0-x64.msi` (recommended), `ProcessAudioBooster-1.2.0-x64-Setup.exe`, or portable `ProcessAudioBooster.exe`
-- **Linux (PipeWire / PulseAudio):** `ProcessAudioBooster-1.2.0-linux-amd64.deb` or `ProcessAudioBooster-1.2.0-linux-x86_64.tar.gz`
-- **macOS 14.2+ (Sonoma / Sequoia):** `ProcessAudioBooster-1.2.0-macos.pkg` or `ProcessAudioBooster-1.2.0-macos.zip`
+- **Windows 10/11 (x64 — Tested):** `ProcessAudioBooster-1.2.0-x64.msi` (recommended), `ProcessAudioBooster-1.2.0-x64-Setup.exe`, or portable `ProcessAudioBooster.exe`
+- **Linux (Beta — PipeWire / PulseAudio):** `ProcessAudioBooster-1.2.0-linux-amd64.deb` or `ProcessAudioBooster-1.2.0-linux-x86_64.tar.gz` (after installing `.deb`, run `process-audio-booster &` once or re-login)
+- **macOS 14.2+ (Beta — Universal Apple Silicon + Intel):** `ProcessAudioBooster-1.2.0-macos.pkg` or `ProcessAudioBooster-1.2.0-macos.zip` (experimental; unsigned/ad-hoc signed, requires System Audio Recording permission)
 
 ## How It Works Per OS (Zero Virtual Cables)
 - **Windows 10/11:** Uses WASAPI Application Loopback (`ActivateAudioInterfaceAsync` + `AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS`) on a `"Pro Audio"` MMCSS thread, attenuates Spotify's direct session to `1%` (`-40 dB`), applies `100x * gain` with a `tanh` soft-clipper and real-time anti-spike guard, and renders to the default playback device.

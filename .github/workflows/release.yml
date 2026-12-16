@@ -62,10 +62,11 @@ jobs:
 
       - name: Package .deb and .tar.gz
         run: |
-          mkdir -p dist/deb/DEBIAN dist/deb/usr/bin dist/deb/etc/xdg/autostart
+          mkdir -p dist/deb/DEBIAN dist/deb/usr/bin dist/deb/etc/xdg/autostart dist/deb/usr/share/applications
           cp build/process-audio-booster dist/deb/usr/bin/process-audio-booster
           chmod 755 dist/deb/usr/bin/process-audio-booster
           cp resources/process-audio-booster.desktop dist/deb/etc/xdg/autostart/process-audio-booster.desktop
+          cp resources/process-audio-booster.desktop dist/deb/usr/share/applications/process-audio-booster.desktop
           cat << 'EOF' > dist/deb/DEBIAN/control
           Package: process-audio-booster
           Version: 1.2.0
@@ -74,8 +75,15 @@ jobs:
           Architecture: amd64
           Depends: libpulse0
           Maintainer: mrproiss1
-          Description: Lightweight native Spotify per-process audio booster (0% - 1000%)
+          Description: Lightweight native Spotify per-process audio booster (0% - 1000%) [Beta]
           EOF
+          cat << 'EOF' > dist/deb/DEBIAN/postinst
+          #!/bin/sh
+          set -e
+          echo "ProcessAudioBooster installed. Start now with: process-audio-booster &"
+          echo "It will also autostart automatically on your next desktop login."
+          EOF
+          chmod 755 dist/deb/DEBIAN/postinst
           dpkg-deb --build dist/deb build/ProcessAudioBooster-1.2.0-linux-amd64.deb
           tar -czf build/ProcessAudioBooster-1.2.0-linux-x86_64.tar.gz -C build process-audio-booster
 
@@ -91,13 +99,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configure and build (macOS 14.2+ Core Audio Process Tap)
+      - name: Configure and build (macOS 14.2+ Universal arm64+x86_64)
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.2
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.2 -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
           cmake --build build
 
-      - name: Package .pkg and .zip
+      - name: Ad-hoc sign and package .pkg and .zip
         run: |
+          codesign --force --deep --sign - build/ProcessAudioBooster.app
           mkdir -p dist/pkg-root/Applications
           cp -R build/ProcessAudioBooster.app dist/pkg-root/Applications/
           pkgbuild --root dist/pkg-root --identifier com.mrproiss1.processaudiobooster --version 1.2.0 --install-location / build/ProcessAudioBooster-1.2.0-macos.pkg
@@ -123,5 +132,10 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          body: |
+            ## Process Audio Booster v1.2.0
+
+            - **Windows 10/11 (x64 — Tested & Stable):** `ProcessAudioBooster-1.2.0-x64.msi` (recommended), `ProcessAudioBooster-1.2.0-x64-Setup.exe`, or portable `ProcessAudioBooster.exe`.
+            - **Linux (Beta — PipeWire / PulseAudio):** `ProcessAudioBooster-1.2.0-linux-amd64.deb` or `ProcessAudioBooster-1.2.0-linux-x86_64.tar.gz`. After installing `.deb`, run `process-audio-booster &` (or re-login for autostart).
+            - **macOS 14.2+ (Beta — Universal Apple Silicon + Intel):** `ProcessAudioBooster-1.2.0-macos.pkg` or `ProcessAudioBooster-1.2.0-macos.zip`. Ad-hoc signed; first run requires macOS System Audio Recording permission.
           files: release-assets/*

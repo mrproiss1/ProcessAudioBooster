@@ -203,24 +203,75 @@ private:
         }
 
         const float gain = static_cast<float>(self->gainPercent_.load(std::memory_order_relaxed)) / 100.0f;
-        const UInt32 count = std::min(inInputData->mNumberBuffers, outOutputData->mNumberBuffers);
 
-        for (UInt32 b = 0; b < count; ++b) {
-            const AudioBuffer& inBuf = inInputData->mBuffers[b];
-            AudioBuffer& outBuf = outOutputData->mBuffers[b];
-            if (!inBuf.mData || !outBuf.mData) {
-                continue;
+        // In an Aggregate Device, the Process Tap is appended after any hardware input streams.
+        // Inspect the last buffer(s) in inInputData to handle both interleaved stereo (1 buffer, 2 ch)
+        // and non-interleaved stereo (2 mono buffers), and map cleanly to either interleaved or
+        // non-interleaved output buffers.
+        const UInt32 inCount = inInputData->mNumberBuffers;
+        const AudioBuffer& lastIn = inInputData->mBuffers[inCount - 1];
+        const bool inInterleavedStereo = (lastIn.mNumberChannels >= 2 && lastIn.mData != nullptr);
+        const bool inPlanarStereo = (!inInterleavedStereo && inCount >= 2 &&
+                                     inInputData->mBuffers[inCount - 2].mData != nullptr &&
+                                     lastIn.mData != nullptr);
+
+        UInt32 frames = 0;
+        if (inInterleavedStereo) {
+            frames = lastIn.mDataByteSize / (sizeof(float) * lastIn.mNumberChannels);
+        } else if (inPlanarStereo) {
+            frames = std::min(inInputData->mBuffers[inCount - 2].mDataByteSize, lastIn.mDataByteSize) / sizeof(float);
+        } else if (lastIn.mData != nullptr) {
+            frames = lastIn.mDataByteSize / sizeof(float);
+        }
+        if (frames == 0) {
+            return noErr;
+        }
+
+        auto readInSample = [&](UInt32 frame, UInt32 ch) -> float {
+            if (inInterleavedStereo) {
+                const UInt32 c = std::min(ch, lastIn.mNumberChannels - 1);
+                return static_cast<const float*>(lastIn.mData)[frame * lastIn.mNumberChannels + c];
             }
-            const size_t samples = std::min(inBuf.mDataByteSize, outBuf.mDataByteSize) / sizeof(float);
-            const float* src = static_cast<const float*>(inBuf.mData);
+            if (inPlanarStereo) {
+                const AudioBuffer& b = (ch == 0) ? inInputData->mBuffers[inCount - 2] : lastIn;
+                return static_cast<const float*>(b.mData)[frame];
+            }
+            return static_cast<const float*>(lastIn.mData)[frame];
+        };
+
+        const UInt32 outCount = outOutputData->mNumberBuffers;
+        if (outCount == 1 && outOutputData->mBuffers[0].mData != nullptr && outOutputData->mBuffers[0].mNumberChannels >= 2) {
+            // Interleaved output
+            AudioBuffer& outBuf = outOutputData->mBuffers[0];
+            const UInt32 outCh = outBuf.mNumberChannels;
+            const UInt32 outFrames = std::min(frames, outBuf.mDataByteSize / (sizeof(float) * outCh));
             float* dst = static_cast<float*>(outBuf.mData);
-            for (size_t i = 0; i < samples; ++i) {
+            for (UInt32 f = 0; f < outFrames; ++f) {
                 float ramp = 1.0f;
                 if (self->fadeSamplesDone_ < self->fadeTotalSamples_) {
                     ramp = static_cast<float>(self->fadeSamplesDone_) / static_cast<float>(self->fadeTotalSamples_);
                     ++self->fadeSamplesDone_;
                 }
-                dst[i] = SoftClipSample(src[i], gain * ramp);
+                for (UInt32 c = 0; c < outCh; ++c) {
+                    dst[f * outCh + c] = SoftClipSample(readInSample(f, c % 2), gain * ramp);
+                }
+            }
+        } else {
+            // Non-interleaved (planar) output
+            for (UInt32 f = 0; f < frames; ++f) {
+                float ramp = 1.0f;
+                if (self->fadeSamplesDone_ < self->fadeTotalSamples_) {
+                    ramp = static_cast<float>(self->fadeSamplesDone_) / static_cast<float>(self->fadeTotalSamples_);
+                    ++self->fadeSamplesDone_;
+                }
+                for (UInt32 b = 0; b < outCount; ++b) {
+                    AudioBuffer& outBuf = outOutputData->mBuffers[b];
+                    if (!outBuf.mData) continue;
+                    const UInt32 maxF = outBuf.mDataByteSize / sizeof(float);
+                    if (f < maxF) {
+                        static_cast<float*>(outBuf.mData)[f] = SoftClipSample(readInSample(f, b % 2), gain * ramp);
+                    }
+                }
             }
         }
         return noErr;
