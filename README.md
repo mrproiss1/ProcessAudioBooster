@@ -1,28 +1,33 @@
 # ProcessAudioBooster
 
-Lightweight native Windows C++20 system-tray utility that boosts `Spotify.exe` audio past 100% (`0%` to `1000%`) using Windows 10/11 WASAPI Application Loopback (`ActivateAudioInterfaceAsync` + `AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS`) with no virtual audio cables and no third-party libraries.
+Lightweight native C++20 per-process Spotify audio booster (`0%` to `1000%`) for **Windows 10/11**, **Linux (PipeWire / PulseAudio)**, and **macOS 14.2+**, with **zero virtual audio cables** and **zero third-party frameworks**.
 
-## Download & Install
-Download either installer from the [Releases](https://github.com/mrproiss1/ProcessAudioBooster/releases) page:
-- **MSI Installer:** `ProcessAudioBooster-1.0.0-x64.msi`
-- **EXE Installer:** `ProcessAudioBooster-1.0.0-x64-Setup.exe`
-- **Portable EXE:** `ProcessAudioBooster.exe`
+## Downloads
+Download the installer for your OS from the [Releases](https://github.com/mrproiss1/ProcessAudioBooster/releases) page:
+- **Windows 10/11 (x64):** `ProcessAudioBooster-1.2.0-x64.msi` (recommended), `ProcessAudioBooster-1.2.0-x64-Setup.exe`, or portable `ProcessAudioBooster.exe`
+- **Linux (PipeWire / PulseAudio):** `ProcessAudioBooster-1.2.0-linux-amd64.deb` or `ProcessAudioBooster-1.2.0-linux-x86_64.tar.gz`
+- **macOS 14.2+ (Sonoma / Sequoia):** `ProcessAudioBooster-1.2.0-macos.pkg` or `ProcessAudioBooster-1.2.0-macos.zip`
 
-## Where to Access It After Installing
-After running either the `.msi` or `.exe` installer, **Process Audio Booster** installs to `%LOCALAPPDATA%\Programs\ProcessAudioBooster`, starts automatically, and registers itself to run on Windows reboot.
+## How It Works Per OS (Zero Virtual Cables)
+- **Windows 10/11:** Uses WASAPI Application Loopback (`ActivateAudioInterfaceAsync` + `AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS`) on a `"Pro Audio"` MMCSS thread, attenuates Spotify's direct session to `1%` (`-40 dB`), applies `100x * gain` with a `tanh` soft-clipper and real-time anti-spike guard, and renders to the default playback device.
+- **Linux (PipeWire / PulseAudio):** Connects directly to `libpulse` (`pipewire-pulse` or PulseAudio) and boosts only Spotify's `sink-input` volume natively (`0%`–`1000%`) with zero added latency.
+- **macOS 14.2+:** Uses Apple's native Core Audio Process Tap (`AudioHardwareCreateProcessTap` + `CATapDescription` with `CATapMuted`) inside a private Core Audio Aggregate Device IOProc with soft-clipping and a menu-bar icon. *(First run prompts once for macOS System Audio Recording permission.)*
 
-1. **System Tray (bottom-right taskbar):** Click the green speaker icon in the Windows system tray (check the `^` hidden icons arrow if it is collapsed).
-   - **Left-click** to open the compact control popup (`0%`–`1000%` slider + clickable numeric input, enable/bypass toggle, startup toggle, Exit).
-   - **Right-click** for the quick context menu.
-2. **Windows Search / Start Menu:** Press the Windows key, type **Process Audio Booster**, and click the shortcut. If it is already running in the tray, opening the shortcut pops the volume controls straight up.
+All three platforms run the same `127.0.0.1:47891` localhost bridge so the **[Spotify Audio Booster](https://github.com/mrproiss1/spicetify-audio-booster)** Spicetify Marketplace extension works identically across Windows, Linux, and macOS.
 
-## Features
-- **Spotify Auto-Attach:** Automatically detects `Spotify.exe` audio sessions, attenuates the direct session to 1% (`-40 dB`) to avoid double audio while preserving 32-bit float loopback fidelity, and restores Spotify's original volume on bypass, Spotify exit, or shutdown.
-- **Persistent Settings:** Remembers your boost level (`0%`–`1000%`) and enable state across restarts and reboots (`HKCU\Software\ProcessAudioBooster`).
-- **Real-Time Audio Engine:** Runs on a dedicated `"Pro Audio"` MMCSS thread (`AvSetMmThreadCharacteristicsW`) with a `tanh` soft-clipper above `0.85` and automatic recovery if the default audio device changes.
-
-## Build From Source (Windows 10/11 + MSVC + CMake)
-```powershell
-cmake -S . -B build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-```
+## Build From Source
+- **Windows (MSVC + CMake):**
+  ```powershell
+  cmake -S . -B build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release
+  cmake --build build
+  ```
+- **Linux (g++ / CMake / libpulse-dev):**
+  ```bash
+  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+  cmake --build build
+  ```
+- **macOS 14.2+ (Xcode CLT + CMake):**
+  ```bash
+  cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.2
+  cmake --build build
+  ```

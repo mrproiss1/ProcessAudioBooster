@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Process Audio Booster
+Comment=Spotify Per-Process Audio Booster (0% - 1000%)
+Exec=/usr/bin/process-audio-booster
+Terminal=false
+X-GNOME-Autostart-enabled=true

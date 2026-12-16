@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key>
+    <string>ProcessAudioBooster</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.mrproiss1.processaudiobooster</string>
+    <key>CFBundleName</key>
+    <string>Process Audio Booster</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.2.0</string>
+    <key>CFBundleVersion</key>
+    <string>1.2.0</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.2</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Process Audio Booster needs System Audio Recording permission to amplify Spotify audio past 100% without virtual audio cables.</string>
+</dict>
+</plist>
