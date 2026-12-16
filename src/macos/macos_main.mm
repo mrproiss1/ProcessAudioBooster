@@ -1,7 +1,11 @@
 #import <Cocoa/Cocoa.h>
-#import <CoreAudio/AudioHardwareTaps.h>
-#import <CoreAudio/CATapDescription.h>
 #import <CoreAudio/CoreAudio.h>
+#if __has_include(<CoreAudio/AudioHardwareTaps.h>)
+#import <CoreAudio/AudioHardwareTaps.h>
+#endif
+#if __has_include(<CoreAudio/CATapDescription.h>)
+#import <CoreAudio/CATapDescription.h>
+#endif
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
