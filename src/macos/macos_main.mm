@@ -244,7 +244,9 @@ private:
             // Interleaved output
             AudioBuffer& outBuf = outOutputData->mBuffers[0];
             const UInt32 outCh = outBuf.mNumberChannels;
-            const UInt32 outFrames = std::min(frames, outBuf.mDataByteSize / (sizeof(float) * outCh));
+            const UInt32 outFrames = std::min<UInt32>(
+                frames,
+                static_cast<UInt32>(outBuf.mDataByteSize / (sizeof(float) * outCh)));
             float* dst = static_cast<float*>(outBuf.mData);
             for (UInt32 f = 0; f < outFrames; ++f) {
                 float ramp = 1.0f;
