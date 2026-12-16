@@ -84,6 +84,9 @@ bool AppController::PollTarget() {
             }
             return true;
         }
+        if (engine_.ConsumeReattenuateRequest()) {
+            SetProcessTreeVolume(mutedPid_.load(std::memory_order_acquire), 0.01f, false, nullptr);
+        }
         return false;
     }
 
@@ -214,17 +217,29 @@ void AppController::AttachToPid(DWORD pid) {
     // silences the loopback stream. Attenuating the target session to 1% (-40 dB) keeps
     // the direct output inaudible while preserving full 32-bit float mantissa precision,
     // which AudioEngine compensates by 100x before applying user boost gain.
+    //
+    // IMPORTANT: Attenuate Spotify FIRST and wait for Windows' internal session volume
+    // ramp to settle before starting the 100x-compensated loopback engine, otherwise
+    // the first ~200ms of un-attenuated audio would be multiplied by 100x.
     constexpr float kAttenuatedVolume = 0.01f;
     constexpr float kCompensationGain = 1.0f / kAttenuatedVolume;
 
+    float prevVol = 1.0f;
+    if (!SetProcessTreeVolume(pid, kAttenuatedVolume, false, &prevVol)) {
+        return;
+    }
+    savedVolume_ = (prevVol > 0.02f) ? prevVol : 1.0f;
+
+    // Allow Windows Audio Engine's volume ramp (~50-120ms) to fully settle to 0.01f.
+    Sleep(150);
+
     engine_.SetGain(static_cast<float>(gainPercent_.load(std::memory_order_acquire)) / 100.0f);
     if (!engine_.Start(pid, kCompensationGain)) {
+        SetProcessTreeVolume(pid, savedVolume_, false, nullptr);
+        savedVolume_ = 1.0f;
         return;
     }
 
-    float prevVol = 1.0f;
-    SetProcessTreeVolume(pid, kAttenuatedVolume, false, &prevVol);
-    savedVolume_ = (prevVol > 0.02f) ? prevVol : 1.0f;
     mutedPid_.store(pid, std::memory_order_release);
 }
 

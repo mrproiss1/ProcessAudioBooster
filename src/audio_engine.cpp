@@ -146,6 +146,9 @@ private:
 };
 
 inline float SoftClipSample(float x, float gain) {
+    if (!std::isfinite(x)) {
+        return 0.0f;
+    }
     const float y = x * gain;
     constexpr float kThreshold = 0.85f;
     constexpr float kHeadroom = 1.0f - kThreshold;
@@ -396,6 +399,12 @@ void AudioEngine::AudioThreadMain(DWORD targetPid, HANDLE initEvent) {
 
     std::vector<float> scratch(static_cast<size_t>(renderBufferFrames) * channels);
 
+    // Smooth 60ms fade-in ramp to prevent any startup click or volume transient.
+    const size_t fadeInSamples = static_cast<size_t>(sampleRate) * channels * 60 / 1000;
+    const size_t guardHoldSamples = static_cast<size_t>(sampleRate) * channels * 150 / 1000;
+    size_t processedSamples = 0;
+    size_t guardMuteRemaining = 0;
+
     if (FAILED(captureAudioClient->Start()) || FAILED(renderAudioClient->Start())) {
         cleanup();
         return;
@@ -426,16 +435,46 @@ void AudioEngine::AudioThreadMain(DWORD targetPid, HANDLE initEvent) {
             if ((flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0 || data == nullptr) {
                 ring.PushSilence(sampleCount);
             } else {
-                const float gain = gain_.load(std::memory_order_relaxed) *
-                                   compensationGain_.load(std::memory_order_relaxed);
+                const float comp = compensationGain_.load(std::memory_order_relaxed);
+                const float gain = gain_.load(std::memory_order_relaxed) * comp;
                 const float* in = reinterpret_cast<const float*>(data);
-                if (scratch.size() < sampleCount) {
-                    scratch.resize(sampleCount);
+
+                // Safety guard: when source session is attenuated to 1% (comp == 100x),
+                // raw input samples cannot exceed ~0.011. If Spotify resets its session
+                // volume or opens a new un-attenuated session, rawPeak jumps above 0.025.
+                // Immediately suppress output so 100x gain never blasts, and trigger re-attenuation.
+                float rawPeak = 0.0f;
+                if (comp > 1.5f) {
+                    for (size_t i = 0; i < sampleCount; ++i) {
+                        const float a = std::fabs(in[i]);
+                        if (a > rawPeak) {
+                            rawPeak = a;
+                        }
+                    }
                 }
-                for (size_t i = 0; i < sampleCount; ++i) {
-                    scratch[i] = SoftClipSample(in[i], gain);
+
+                if (comp > 1.5f && rawPeak > 0.025f) {
+                    reattenuateRequested_.store(true, std::memory_order_release);
+                    guardMuteRemaining = guardHoldSamples;
+                    processedSamples = 0;
+                    ring.PushSilence(sampleCount);
+                } else if (guardMuteRemaining > 0) {
+                    guardMuteRemaining = (sampleCount >= guardMuteRemaining) ? 0 : (guardMuteRemaining - sampleCount);
+                    ring.PushSilence(sampleCount);
+                } else {
+                    if (scratch.size() < sampleCount) {
+                        scratch.resize(sampleCount);
+                    }
+                    for (size_t i = 0; i < sampleCount; ++i) {
+                        float ramp = 1.0f;
+                        if (processedSamples < fadeInSamples) {
+                            ramp = static_cast<float>(processedSamples) / static_cast<float>(fadeInSamples);
+                            ++processedSamples;
+                        }
+                        scratch[i] = SoftClipSample(in[i], gain * ramp);
+                    }
+                    ring.Push(scratch.data(), sampleCount);
                 }
-                ring.Push(scratch.data(), sampleCount);
             }
 
             captureClient->ReleaseBuffer(framesAvailable);

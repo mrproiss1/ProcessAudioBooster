@@ -54,15 +54,15 @@ set_source_files_properties("${CMAKE_BINARY_DIR}/setup.rc" PROPERTIES
     OBJECT_DEPENDS "${CMAKE_BINARY_DIR}/ProcessAudioBooster.exe"
 )
 
-add_executable(ProcessAudioBooster-1.1.0-x64-Setup WIN32
+add_executable(ProcessAudioBooster-1.1.1-x64-Setup WIN32
     installer/setup_main.cpp
     "${CMAKE_BINARY_DIR}/setup.rc"
     resources/app.manifest
 )
 
-add_dependencies(ProcessAudioBooster-1.1.0-x64-Setup ProcessAudioBooster)
+add_dependencies(ProcessAudioBooster-1.1.1-x64-Setup ProcessAudioBooster)
 
-target_compile_definitions(ProcessAudioBooster-1.1.0-x64-Setup PRIVATE
+target_compile_definitions(ProcessAudioBooster-1.1.1-x64-Setup PRIVATE
     UNICODE
     _UNICODE
     WIN32_LEAN_AND_MEAN
@@ -72,10 +72,10 @@ target_compile_definitions(ProcessAudioBooster-1.1.0-x64-Setup PRIVATE
 )
 
 if(MSVC)
-    target_compile_options(ProcessAudioBooster-1.1.0-x64-Setup PRIVATE /W4 /EHsc)
+    target_compile_options(ProcessAudioBooster-1.1.1-x64-Setup PRIVATE /W4 /EHsc)
 endif()
 
-target_link_libraries(ProcessAudioBooster-1.1.0-x64-Setup PRIVATE
+target_link_libraries(ProcessAudioBooster-1.1.1-x64-Setup PRIVATE
     advapi32
     ole32
     shell32

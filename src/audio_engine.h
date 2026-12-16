@@ -29,11 +29,18 @@ public:
     void SetGain(float gain);
     float GetGain() const { return gain_.load(std::memory_order_acquire); }
 
+    // Returns true once if raw loopback samples exceeded the attenuated ceiling,
+    // indicating the target process created or reset an un-attenuated audio session.
+    bool ConsumeReattenuateRequest() {
+        return reattenuateRequested_.exchange(false, std::memory_order_acq_rel);
+    }
+
 private:
     void AudioThreadMain(DWORD targetPid, HANDLE initEvent);
 
     std::atomic<bool> running_{false};
     std::atomic<bool> initOk_{false};
+    std::atomic<bool> reattenuateRequested_{false};
     std::atomic<DWORD> targetPid_{0};
     std::atomic<float> gain_{1.0f};
     std::atomic<float> compensationGain_{1.0f};

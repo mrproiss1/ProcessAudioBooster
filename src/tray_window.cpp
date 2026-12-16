@@ -90,7 +90,7 @@ bool TrayWindow::Create(HINSTANCE instance) {
     LayoutControls();
     SyncControlsFromController();
     AddOrUpdateTrayIcon();
-    SetTimer(hwnd_, kTimerPollId, 1000, nullptr);
+    SetTimer(hwnd_, kTimerPollId, 250, nullptr);
 
     apiServer_.Start(
         kLocalApiPort,

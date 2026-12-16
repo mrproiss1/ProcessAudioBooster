@@ -57,7 +57,7 @@ std::string BuildStatusJson(const BoosterStatusSnapshot& s) {
     std::snprintf(
         buf,
         sizeof(buf),
-        "{\"gain\":%d,\"enabled\":%s,\"attached\":%s,\"version\":\"1.1.0\"}",
+        "{\"gain\":%d,\"enabled\":%s,\"attached\":%s,\"version\":\"1.1.1\"}",
         s.gainPercent,
         s.boostEnabled ? "true" : "false",
         s.attached ? "true" : "false");
